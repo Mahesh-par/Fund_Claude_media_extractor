@@ -37,6 +37,14 @@ export const claudeProjectUrl =
   process.env.CLAUDE_PROJECT_URL ??
   "https://claude.ai/project/019e7799-f59a-764f-9bff-50d97a083c30";
 
+export const zaiChatUrl = process.env.ZAI_CHAT_URL ?? "https://chat.z.ai/";
+
+export const getProtocolTimeoutMs = (): number => {
+  const configured = Number(process.env.BROWSER_PROTOCOL_TIMEOUT_MS ?? 900_000);
+
+  return Number.isNaN(configured) || configured <= 0 ? 900_000 : configured;
+};
+
 export const resolveChromeExecutable = (): string | undefined => {
   for (const chromePath of defaultChromePaths) {
     if (existsSync(chromePath)) {
@@ -57,6 +65,7 @@ export const getBrowserLaunchOptions = (
     headless,
     userDataDir: browserPaths.userDataDir,
     defaultViewport: null,
+    protocolTimeout: getProtocolTimeoutMs(),
     args: [
       "--no-sandbox",
       "--disable-setuid-sandbox",
