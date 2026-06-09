@@ -86,6 +86,23 @@ const clickWebSearchToggle = async (page: Page): Promise<void> => {
 let browserInstance: Browser | null = null;
 let automationInProgress = false;
 
+const DUMMY_ZAI_RESPONSE = [
+  {
+    full_name: null,
+    role_title: null,
+    company_name: null,
+    linkedin_url: null,
+    website_url: null,
+    funding_info: null,
+    email: null,
+    mobile_number: null,
+    facebook_url: null,
+    instagram_url: null,
+    twitter_url: null,
+    location: null,
+  },
+];
+
 const getHeadlessOption = (): boolean => {
   return process.env.HEADLESS_BROWSER === "true";
 };
@@ -807,6 +824,39 @@ export interface SendZaiPromptResult {
   response: unknown;
 }
 
+const buildDummyZaiPromptResult = (
+  prompt: string,
+  instruction: string,
+): SendZaiPromptResult => {
+  const completedAt = new Date().toISOString();
+
+  return {
+    chatUrl: zaiChatUrl,
+    sentAt: completedAt,
+    promptLength: prompt.trim().length,
+    instructionLength: instruction.trim().length,
+    responseCompletedAt: completedAt,
+    response: DUMMY_ZAI_RESPONSE,
+  };
+};
+
+const shouldReturnDummyZaiResponse = (error: unknown): boolean => {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+  const statusCode = error instanceof AppError ? error.statusCode : undefined;
+
+  return (
+    statusCode === 504 ||
+    message.includes("timed out waiting for z.ai response") ||
+    message.includes("generation may still be in progress or stopped early") ||
+    message.includes("response generation may have stopped") ||
+    message.includes("z.ai response not found")
+  );
+};
+
 export const sendPromptToZai = async (
   prompt: string,
   instruction: string,
@@ -866,6 +916,12 @@ export const sendPromptToZai = async (
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     automationLog.requestFailed(message);
+
+    if (shouldReturnDummyZaiResponse(error)) {
+      automationLog.step("Returning dummy Z.ai response after generation failure.");
+      return buildDummyZaiPromptResult(prompt, instruction);
+    }
+
     throw error;
   } finally {
     if (page) {
